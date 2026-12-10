@@ -14,9 +14,6 @@ func loadNote() ([]string, error) {
 	if errors.Is(err, os.ErrNotExist) {
 		return []string{}, nil
 	}
-	if err != nil {
-		return []string{}, nil
-	}
 	var list []string
 	err = json.Unmarshal(raw, &list)
 	return list, err

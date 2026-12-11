@@ -7,20 +7,25 @@ import (
 	"os"
 )
 
-const filename = "notes.json"
+const filename = "counter.json"
 
-func loadNote() ([]string, error) {
+func load() (map[string]int, error) {
 	raw, err := os.ReadFile(filename)
 	if errors.Is(err, os.ErrNotExist) {
-		return []string{}, nil
+		return map[string]int{}, nil
 	}
-	var list []string
-	err = json.Unmarshal(raw, &list)
-	return list, err
+	if err != nil {
+		return nil, err
+	}
+	var m map[string]int
+	if err := json.Unmarshal(raw, &m); err != nil {
+		return nil, err
+	}
+	return m, nil
 }
 
-func saveNote(list []string) error {
-	data, err := json.MarshalIndent(list, "", " ")
+func save(m map[string]int) error {
+	data, err := json.MarshalIndent(m, "", " ")
 	if err != nil {
 		return err
 	}
@@ -28,50 +33,56 @@ func saveNote(list []string) error {
 }
 
 func main() {
-
 	if len(os.Args) < 2 {
-		fmt.Println("usage: add <note> | list")
+		fmt.Println("usage: hit <word> | list | total")
 		return
 	}
+
 	switch os.Args[1] {
-	case "add":
+	case "hit":
 		if len(os.Args) < 3 {
-			fmt.Println("os < 3 add")
+			fmt.Println("usage: hit <word>")
 			return
 		}
-		list, err := loadNote()
+		m, err := load()
 		if err != nil {
 			fmt.Println("load error:", err)
 			return
 		}
-		list = append(list, os.Args[2])
-		err = saveNote(list)
-		if err != nil {
+		m[os.Args[2]]++
+		if err := save(m); err != nil {
 			fmt.Println("save error:", err)
 			return
 		}
-		fmt.Println("added:", os.Args[2])
+		fmt.Printf("%s: %d\n", os.Args[2], m[os.Args[2]])
 
 	case "list":
-		if len(os.Args) < 2 {
-			fmt.Println("os < 3 list")
-			return
-		}
-		list, err := loadNote()
+		m, err := load()
 		if err != nil {
-			fmt.Println("load err list:", err)
+			fmt.Println("load error:", err)
 			return
 		}
-		if len(list) == 0 {
-			fmt.Println("no notes yet")
+		if len(m) == 0 {
+			fmt.Println("no counts yet")
 			return
 		}
-		for i, note := range list {
-			fmt.Printf("%d. %s\n", i+1, note)
+		for word, count := range m {
+			fmt.Printf("%s: %d\n", word, count)
 		}
-		fmt.Println(list)
-	default:
-		fmt.Println("unknow command:", os.Args[1])
-	}
 
+	case "total":
+		m, err := load()
+		if err != nil {
+			fmt.Println("load error:", err)
+			return
+		}
+		sum := 0
+		for _, count := range m {
+			sum += count
+		}
+		fmt.Printf("total: %d\n", sum)
+
+	default:
+		fmt.Println("unknown command:", os.Args[1])
+	}
 }

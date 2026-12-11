@@ -5,95 +5,82 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"strconv"
 )
 
-const finlename = "scores.json"
+const filename = "couter"
 
-func load() ([]int, error) {
-	raw, err := os.ReadFile(finlename)
+func load() (map[string]int, error) {
+	raw, err := os.ReadFile("couter")
 	if errors.Is(err, os.ErrNotExist) {
-		return []int{}, nil
+		return map[string]int{}, nil
 	}
 	if err != nil {
-		fmt.Println("Load Fail")
 		return nil, err
 	}
-	var list []int
-	if err := json.Unmarshal(raw, &list); err != nil {
+	var m map[string]int
+	err = json.Unmarshal(raw, &m)
+	if err != nil {
 		return nil, err
 	}
-	return list, nil
+	return m, err
 }
 
-func save(list []int) error {
-	data, err := json.MarshalIndent(list, "", " ")
+func save(m map[string]int) error {
+	data, err := json.MarshalIndent(m, "", " ")
 	if err != nil {
-		fmt.Println("Save Fail")
 		return err
 	}
-	return os.WriteFile(finlename, data, 0644)
-
+	return os.WriteFile(filename, data, 0644)
 }
 
 func main() {
 	if len(os.Args) < 2 {
+		fmt.Print("usage: add <note> | list")
 		return
 	}
-	command := os.Args[1]
-	switch command {
-	case "add":
+	switch os.Args[1] {
+	case "hit":
 		if len(os.Args) < 3 {
-			fmt.Println("usage:add<score>")
+			fmt.Println("os < 3")
 			return
 		}
-		n, err := strconv.Atoi(os.Args[2])
+		m, err := load()
 		if err != nil {
-			fmt.Println("invalid score: ", os.Args[2])
+			fmt.Println("Main load Error!")
 			return
 		}
-		list, err := load()
+		m[os.Args[2]]++
+		err = save(m)
 		if err != nil {
-			fmt.Println("load error:", err)
+			fmt.Println("save error:", err)
 			return
 		}
-		list = append(list, n)
-		err = save(list)
-		if err != nil {
-			fmt.Println("Savelist Error", err)
-			return
-		}
-		fmt.Println("added:", os.Args[2])
+		fmt.Printf("%s: %d\n", os.Args[2], m[os.Args[2]])
 	case "list":
-		list, err := load()
-		if len(list) == 0 {
-			fmt.Println("no score yet")
-			return
-		}
+		m, err := load()
 		if err != nil {
-			fmt.Printf("No score yet: %e", err)
+			fmt.Println("List Load error")
 			return
 		}
-		for i := range list {
-			fmt.Printf("%d. %d\n", i+1, list[i])
-		}
-	case "avg":
-		list, err := load()
-		if len(list) == 0 {
-			fmt.Println("no score yet")
+		if len(m) == 0 {
+			fmt.Println("no counts yet")
 			return
 		}
+		for word, key := range m {
+			fmt.Printf("%s %d\n", word, key)
+		}
+	case "total":
+		m, err := load()
 		if err != nil {
-			fmt.Println("List Err")
+			fmt.Println("total load error")
 			return
 		}
-		var average float64
-		for i := range list {
-			average += float64(list[i])
+		var count int = 0
+		for _, value := range m {
+			count += value
 		}
-		fmt.Printf("average: %.2f\n", average/float64(len(list)))
+		fmt.Printf("total: %d\n", count)
 	default:
-		fmt.Println("Invalid Input")
-		return
+		fmt.Println("unknow command:", os.Args[1])
 	}
 }
